@@ -1,5 +1,5 @@
 // Garde la page d'accueil en mémoire : elle s'ouvre même sans internet (sur le terrain).
-const CACHE = "cal-astro-accueil-v3";
+const CACHE = "cal-astro-accueil-v4";
 const FICHIERS = ["./", "index.html", "manifest.webmanifest", "icone-192.png", "icone-512.png",
   "icone-pleine-192.png", "icone-pleine-512.png", "apple-touch-icon.png", "favicon.png", "icone.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS))); self.skipWaiting(); });

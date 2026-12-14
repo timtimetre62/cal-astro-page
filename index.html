@@ -70,7 +70,7 @@ a{color:var(--jaune)}
 
 <section class="carte">
   <h2>Mes postes</h2>
-  <div class="small">Le « poste », c'est le mini-PC du télescope (StellarMate, Raspberry Pi…).
+  <div class="small">Le « poste », c'est le mini-PC du télescope (le NUC avec CAL astro).
     L'appareil que vous tenez doit être sur le même Wi-Fi que lui.</div>
   <div id="liste"></div>
   <div class="ligne">
@@ -85,7 +85,7 @@ a{color:var(--jaune)}
   <label for="f-nom">Nom (pour vous)</label>
   <input type="text" id="f-nom" placeholder="Mon télescope">
   <label for="f-adresse">Adresse du mini-PC</label>
-  <input type="text" id="f-adresse" placeholder="stellarmate.local ou 192.168.0.203" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <input type="text" id="f-adresse" placeholder="cal-nuc.local ou 192.168.0.203" autocapitalize="off" autocorrect="off" spellcheck="false">
   <div class="small" style="margin-top:6px">Le nom du mini-PC (se termine par <code>.local</code>) ou son adresse IP
     (quatre nombres, affichés à la fin de l'installation et dans la box internet).</div>
   <div class="ligne">
@@ -128,13 +128,12 @@ a{color:var(--jaune)}
   <div class="small">Cette application n'est que la porte d'entrée : le « cerveau » tourne sur le mini-PC du télescope.
     Votre ami doit l'installer une fois sur son propre mini-PC.</div>
   <details>
-    <summary>Installer le cerveau sur un StellarMate</summary>
+    <summary>Installer le cerveau sur un mini-PC</summary>
     <div class="small">Sur le mini-PC, ouvrez un Terminal et copiez ces lignes :</div>
     <pre>git clone https://github.com/timtimetre62/cal-astro.git ~/poste-observation
-bash ~/poste-observation/installation/installer-stellarmate.sh</pre>
+bash ~/poste-observation/installation/installer-poste.sh</pre>
     <div class="small">Le guide complet :
-      <a href="https://github.com/timtimetre62/cal-astro/blob/main/installation/STELLARMATE.md" target="_blank" rel="noopener">StellarMate</a> ·
-      <a href="https://github.com/timtimetre62/cal-astro/blob/main/installation/INSTALLATION.md" target="_blank" rel="noopener">autre mini-PC (Ubuntu, Raspberry Pi)</a></div>
+      <a href="https://github.com/timtimetre62/cal-astro/blob/main/installation/INSTALLATION.md" target="_blank" rel="noopener">mini-PC sous Ubuntu</a></div>
   </details>
   <div class="ligne"><button class="btn petit" id="partager">Partager le lien de l'application</button></div>
 </section>
@@ -146,7 +145,7 @@ bash ~/poste-observation/installation/installer-stellarmate.sh</pre>
 <script>
 "use strict";
 const PORT_HTTPS = 8443, PORT_HTTP = 8080, CLE = "casque-de-thor-postes";
-const DEFAUT = [{nom: "StellarMate", adresse: "stellarmate.local"}];
+const DEFAUT = [{nom: "NUC CAL astro", adresse: "cal-nuc.local"}];
 const $ = s => document.querySelector(s);
 
 // ---------- mode nuit ----------
@@ -158,12 +157,17 @@ $("#nuit").onclick = () => {
 
 // ---------- liste des postes ----------
 function lirePostes() {
-  try { const p = JSON.parse(localStorage.getItem(CLE)); if (Array.isArray(p) && p.length) return p; } catch (e) {}
+  try {
+    let p = JSON.parse(localStorage.getItem(CLE));
+    // L'ancien poste proposé d'office (StellarMate) n'est plus utilisé : on le retire de la liste.
+    if (Array.isArray(p)) p = p.filter(x => !(x && x.nom === "StellarMate" && x.adresse === "stellarmate.local"));
+    if (Array.isArray(p) && p.length) return p;
+  } catch (e) {}
   return DEFAUT.slice();
 }
 function ecrirePostes(p) { localStorage.setItem(CLE, JSON.stringify(p)); }
 function nettoyer(adresse) {
-  // On accepte « http://stellarmate.local:8080/ » collé tel quel : on garde le nom seul.
+  // On accepte « http://cal-nuc.local:8080/ » collé tel quel : on garde le nom seul.
   return adresse.trim().replace(/^[a-z]+:\/\//i, "").replace(/[\/?#].*$/, "").replace(/:\d+$/, "").toLowerCase();
 }
 const hote = a => a.includes(":") ? `[${a}]` : a;   // IPv6
