@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CAL astro</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="CAL astro">
+<style>
+:root{--fond:#000;--carte:#121212;--fg:#f2f2f2;--muted:#9a9a9a;--vert:#27a539;--jaune:#f5d90a;--bad:#e0453a;--gris:#555;color-scheme:dark}
+:root.nuit{--fg:#ff4a3a;--muted:#8f2a22;--vert:#8a1d14;--jaune:#ff7a50;--bad:#ff2a1a;--carte:#0a0000;--gris:#5a1414}
+:root.nuit img.logo{filter:sepia(1) saturate(6) hue-rotate(-40deg) brightness(.6)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--fond);color:var(--fg);font:17px/1.45 -apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif}
+main{max-width:560px;margin:0 auto;padding:24px 16px 60px}
+header{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+header img{width:64px;height:64px;border-radius:14px}
+h1{font-size:24px;margin:0}
+h2{font-size:18px;margin:0 0 10px}
+.small{font-size:14px;color:var(--muted)}
+.carte{background:var(--carte);border:1px solid #2a2a2a;border-radius:10px;padding:16px;margin:14px 0}
+button,input{font:inherit;color:inherit}
+.btn{display:inline-block;border:2px solid #d9d9d9;background:none;padding:10px 16px;min-height:46px;border-radius:6px;cursor:pointer;text-decoration:none;color:var(--fg);font-weight:600}
+.btn.vert{background:var(--vert);border-color:var(--vert);color:#fff}
+.btn.petit{padding:6px 10px;min-height:36px;font-size:14px;font-weight:500}
+.btn:disabled{opacity:.45}
+input[type=text]{width:100%;background:#0c0c0c;border:2px solid var(--gris);padding:10px;border-radius:6px}
+label{display:block;margin:10px 0 4px}
+.ligne{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.poste{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #2a2a2a}
+.poste:first-child{border-top:0}
+.poste .nom{flex:1;min-width:0}
+.poste .nom b{display:block}
+.poste .nom span{font-size:13px;color:var(--muted);word-break:break-all}
+.pastille{width:14px;height:14px;border-radius:50%;background:#444;flex:none}
+.pastille.ok{background:var(--vert)}
+.pastille.non{background:var(--bad)}
+.pastille.cherche{background:var(--jaune);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.3}}
+#message{margin-top:12px}
+#message.bad{color:var(--bad)}
+#message.ok{color:var(--vert)}
+details{margin-top:8px}
+summary{cursor:pointer;font-weight:600;padding:6px 0}
+code,pre{background:#0c0c0c;border:1px solid #2a2a2a;border-radius:4px;padding:2px 5px;font-size:14px}
+pre{padding:10px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+ol{padding-left:22px}
+li{margin:4px 0}
+a{color:var(--jaune)}
+#nuit{position:fixed;top:10px;right:10px}
+</style>
+</head>
+<body>
+<button id="nuit" class="btn petit" title="Lumière rouge, pour garder les yeux habitués au noir">Mode nuit</button>
+<main>
+<header>
+  <img class="logo" src="icone-192.png" alt="">
+  <div>
+    <h1>CAL astro</h1>
+    <div class="small">Votre soirée d'astrophoto pas à pas, avec KStars et Ekos.</div>
+  </div>
+</header>
+
+<section class="carte">
+  <h2>Mes postes</h2>
+  <div class="small">Le « poste », c'est le mini-PC du télescope (StellarMate, Raspberry Pi…).
+    L'appareil que vous tenez doit être sur le même Wi-Fi que lui.</div>
+  <div id="liste"></div>
+  <div class="ligne">
+    <button class="btn vert" id="chercher">Chercher à nouveau</button>
+    <button class="btn" id="ajouter">Ajouter un poste</button>
+  </div>
+  <div id="message" class="small"></div>
+</section>
+
+<section class="carte" id="formulaire" hidden>
+  <h2>Ajouter un poste</h2>
+  <label for="f-nom">Nom (pour vous)</label>
+  <input type="text" id="f-nom" placeholder="Mon télescope">
+  <label for="f-adresse">Adresse du mini-PC</label>
+  <input type="text" id="f-adresse" placeholder="stellarmate.local ou 192.168.0.203" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <div class="small" style="margin-top:6px">Le nom du mini-PC (se termine par <code>.local</code>) ou son adresse IP
+    (quatre nombres, affichés à la fin de l'installation et dans la box internet).</div>
+  <div class="ligne">
+    <button class="btn vert" id="f-ok">Enregistrer</button>
+    <button class="btn" id="f-annuler">Annuler</button>
+  </div>
+</section>
+
+<section class="carte" id="aide-cert" hidden>
+  <h2>Le poste ne répond pas en mode sécurisé</h2>
+  <p class="small" style="margin-top:0">Trois raisons possibles, de la plus courante à la plus rare :</p>
+  <ol class="small">
+    <li><b>Le mini-PC est éteint ou démarre encore</b> (comptez 1 à 2 minutes), ou l'appareil n'est pas sur le même Wi-Fi.</li>
+    <li><b>Le certificat du poste n'est pas installé sur cet appareil.</b> C'est à faire une seule fois :
+      <a id="lien-cert" href="#" target="_blank" rel="noopener">télécharger le certificat</a>, puis suivre
+      <a href="https://github.com/timtimetre62/cal-astro/blob/main/installation/APPLICATION.md#%C3%A9tape-1--une-seule-fois-par-appareil-le-%C2%AB-certificat-%C2%BB-du-poste" target="_blank" rel="noopener">le guide pas à pas</a>.</li>
+    <li><b>Le navigateur a demandé l'accès au « réseau local » et vous avez refusé.</b> Touchez le cadenas à gauche de l'adresse et autorisez-le.</li>
+  </ol>
+  <div class="ligne">
+    <a class="btn" id="ouvrir-https" href="#">Ouvrir quand même (sécurisé)</a>
+    <a class="btn" id="ouvrir-http" href="#">Ouvrir sans micro</a>
+  </div>
+  <div class="small" style="margin-top:8px">« Sans micro » marche sans certificat, mais la commande à la voix est coupée.</div>
+</section>
+
+<section class="carte">
+  <h2>Installer cette application</h2>
+  <div class="small">Pour avoir l'icône CAL astro sur l'écran :</div>
+  <ul class="small">
+    <li><b>Android (Chrome)</b> : menu ⋮ ▸ « Installer l'application » ou « Ajouter à l'écran d'accueil ».</li>
+    <li><b>iPhone, iPad (Safari)</b> : bouton Partager ▸ « Sur l'écran d'accueil ».</li>
+    <li><b>PC (Chrome, Edge)</b> : l'icône « Installer » à droite de la barre d'adresse.</li>
+  </ul>
+  <button class="btn" id="installer" hidden>Installer maintenant</button>
+  <div class="small">Cette page fonctionne ensuite même sans internet, sur le terrain.</div>
+</section>
+
+<section class="carte">
+  <h2>Un ami veut l'utiliser ?</h2>
+  <div class="small">Cette application n'est que la porte d'entrée : le « cerveau » tourne sur le mini-PC du télescope.
+    Votre ami doit l'installer une fois sur son propre mini-PC.</div>
+  <details>
+    <summary>Installer le cerveau sur un StellarMate</summary>
+    <div class="small">Sur le mini-PC, ouvrez un Terminal et copiez ces lignes :</div>
+    <pre>git clone https://github.com/timtimetre62/cal-astro.git ~/poste-observation
+bash ~/poste-observation/installation/installer-stellarmate.sh</pre>
+    <div class="small">Le guide complet :
+      <a href="https://github.com/timtimetre62/cal-astro/blob/main/installation/STELLARMATE.md" target="_blank" rel="noopener">StellarMate</a> ·
+      <a href="https://github.com/timtimetre62/cal-astro/blob/main/installation/INSTALLATION.md" target="_blank" rel="noopener">autre mini-PC (Ubuntu, Raspberry Pi)</a></div>
+  </details>
+  <div class="ligne"><button class="btn petit" id="partager">Partager le lien de l'application</button></div>
+</section>
+
+<p class="small">CAL astro est libre et gratuit.
+  <a href="https://github.com/timtimetre62/cal-astro" target="_blank" rel="noopener">Le code sur GitHub</a>.</p>
+</main>
+
+<script>
+"use strict";
+const PORT_HTTPS = 8443, PORT_HTTP = 8080, CLE = "casque-de-thor-postes";
+const DEFAUT = [{nom: "StellarMate", adresse: "stellarmate.local"}];
+const $ = s => document.querySelector(s);
+
+// ---------- mode nuit ----------
+if (localStorage.getItem("casque-de-thor-nuit") === "1") document.documentElement.classList.add("nuit");
+$("#nuit").onclick = () => {
+  const n = document.documentElement.classList.toggle("nuit");
+  localStorage.setItem("casque-de-thor-nuit", n ? "1" : "0");
+};
+
+// ---------- liste des postes ----------
+function lirePostes() {
+  try { const p = JSON.parse(localStorage.getItem(CLE)); if (Array.isArray(p) && p.length) return p; } catch (e) {}
+  return DEFAUT.slice();
+}
+function ecrirePostes(p) { localStorage.setItem(CLE, JSON.stringify(p)); }
+function nettoyer(adresse) {
+  // On accepte « http://stellarmate.local:8080/ » collé tel quel : on garde le nom seul.
+  return adresse.trim().replace(/^[a-z]+:\/\//i, "").replace(/[\/?#].*$/, "").replace(/:\d+$/, "").toLowerCase();
+}
+const hote = a => a.includes(":") ? `[${a}]` : a;   // IPv6
+const urlHttps = a => `https://${hote(a)}:${PORT_HTTPS}/?source=application`;
+const urlHttp = a => `http://${hote(a)}:${PORT_HTTP}/?source=application`;
+
+let etats = {};   // adresse → "cherche" | "ok" | "non"
+
+function afficher() {
+  const postes = lirePostes();
+  const liste = $("#liste");
+  liste.innerHTML = "";
+  postes.forEach((p, i) => {
+    const d = document.createElement("div");
+    d.className = "poste";
+    const e = etats[p.adresse] || "";
+    d.innerHTML = `<span class="pastille ${e}"></span>
+      <div class="nom"><b></b><span></span></div>
+      <button class="btn vert">Se connecter</button>
+      <button class="btn petit" title="Retirer ce poste">✕</button>`;
+    d.querySelector("b").textContent = p.nom || p.adresse;
+    d.querySelector(".nom span").textContent = p.adresse + (e === "ok" ? " · trouvé" : e === "non" ? " · ne répond pas" : e === "cherche" ? " · recherche…" : "");
+    d.querySelector(".btn.vert").onclick = () => connecter(p.adresse);
+    d.querySelector(".btn.petit").onclick = () => {
+      if (!confirm(`Retirer « ${p.nom || p.adresse} » de la liste ?`)) return;
+      const reste = lirePostes().filter((_, j) => j !== i);
+      ecrirePostes(reste.length ? reste : DEFAUT.slice());
+      afficher();
+    };
+    liste.appendChild(d);
+  });
+}
+
+// Le poste répond-il en https ? On charge sa petite icône : c'est permis depuis une page https,
+// et ça échoue si le mini-PC est éteint ou si son certificat n'est pas installé sur cet appareil.
+function sonder(adresse, delai = 5000) {
+  return new Promise(ok => {
+    const img = new Image();
+    const fin = r => { clearTimeout(t); img.onload = img.onerror = null; img.src = ""; ok(r); };
+    const t = setTimeout(() => fin(false), delai);
+    img.onload = () => fin(true);
+    img.onerror = () => fin(false);
+    img.src = `https://${hote(adresse)}:${PORT_HTTPS}/favicon.png?t=${Date.now()}`;
+  });
+}
+
+async function chercherTous() {
+  const postes = lirePostes();
+  $("#message").className = "small";
+  $("#message").textContent = "Recherche des postes sur le Wi-Fi…";
+  postes.forEach(p => etats[p.adresse] = "cherche");
+  afficher();
+  const res = await Promise.all(postes.map(async p => {
+    etats[p.adresse] = (await sonder(p.adresse)) ? "ok" : "non";
+    afficher();
+    return etats[p.adresse] === "ok";
+  }));
+  const n = res.filter(Boolean).length;
+  $("#message").className = n ? "ok" : "small";
+  $("#message").textContent = n ? (n === 1 ? "Un poste est prêt : touchez « Se connecter »." : `${n} postes sont prêts.`)
+    : "Aucun poste trouvé pour l'instant. Touchez « Se connecter » pour voir pourquoi.";
+}
+
+async function connecter(adresse) {
+  localStorage.setItem("casque-de-thor-dernier", adresse);
+  if (etats[adresse] !== "ok") {
+    etats[adresse] = "cherche"; afficher();
+    etats[adresse] = (await sonder(adresse)) ? "ok" : "non"; afficher();
+  }
+  if (etats[adresse] === "ok") { location.href = urlHttps(adresse); return; }
+  $("#lien-cert").href = `http://${hote(adresse)}:${PORT_HTTP}/certificat`;
+  $("#ouvrir-https").href = urlHttps(adresse);
+  $("#ouvrir-http").href = urlHttp(adresse);
+  $("#aide-cert").hidden = false;
+  $("#aide-cert").scrollIntoView({behavior: "smooth", block: "start"});
+}
+
+// ---------- ajouter un poste ----------
+$("#ajouter").onclick = () => { $("#formulaire").hidden = false; $("#f-nom").focus(); };
+$("#f-annuler").onclick = () => { $("#formulaire").hidden = true; };
+$("#f-ok").onclick = () => {
+  const adresse = nettoyer($("#f-adresse").value);
+  if (!adresse) { $("#f-adresse").focus(); return; }
+  const nom = $("#f-nom").value.trim() || adresse;
+  const postes = lirePostes().filter(p => p.adresse !== adresse);
+  postes.unshift({nom, adresse});
+  ecrirePostes(postes);
+  $("#f-nom").value = $("#f-adresse").value = "";
+  $("#formulaire").hidden = true;
+  afficher();
+  chercherTous();
+};
+$("#chercher").onclick = chercherTous;
+
+// ---------- installer / partager ----------
+let invite = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); invite = e; $("#installer").hidden = false; });
+$("#installer").onclick = async () => { if (!invite) return; invite.prompt(); await invite.userChoice; invite = null; $("#installer").hidden = true; };
+$("#partager").onclick = async () => {
+  const url = location.origin + location.pathname;
+  if (navigator.share) { try { await navigator.share({title: "CAL astro", url}); return; } catch (e) { return; } }
+  try { await navigator.clipboard.writeText(url); $("#partager").textContent = "Lien copié !"; }
+  catch (e) { prompt("Copiez ce lien :", url); }
+};
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+// Une adresse peut être donnée dans le lien : …/cal-astro/?poste=192.168.0.203
+const donne = new URLSearchParams(location.search).get("poste");
+if (donne) {
+  const a = nettoyer(donne);
+  if (a && !lirePostes().some(p => p.adresse === a)) { const p = lirePostes(); p.unshift({nom: a, adresse: a}); ecrirePostes(p); }
+}
+afficher();
+chercherTous();
+</script>
+</body>
+</html>
